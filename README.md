@@ -1,8 +1,8 @@
 # PyNarrow
 
-面向 Python 核心子集的流敏感并集与交集类型检查器。项目计划通过控制流图和 Occurrence Typing 推导每个程序点的变量类型。
+面向 Python 核心子集的流敏感并集与交集类型检查器。通过控制流图和 Occurrence Typing 推导每个程序点的变量类型。
 
-当前仅提供包结构、命令行帮助和版本查询。类型检查尚未实现。
+[阅读问题背景与类型格示例](docs/background.md)
 
 ## 本地开发
 
@@ -24,5 +24,3 @@ python -m pytest
 - `cfg` 构建带条件边的函数内控制流图。
 - `checker` 传播类型环境并生成诊断。
 - `cli` 提供命令行入口。
-
-首个分析目标见 [提前返回示例](examples/early_return.py)。两次提前返回依次排除 None 和 int，最后一行的 x 应收窄为 str。
