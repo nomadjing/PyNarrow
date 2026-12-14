@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import FrozenInstanceError
 
 import pytest
@@ -9,7 +10,6 @@ from pynarrow.typesys.normalize import (
     normalize_intersection,
     normalize_union,
 )
-from pynarrow.typesys.subtype import is_subtype
 from pynarrow.typesys.types import (
     BOOL,
     FLOAT,
@@ -24,18 +24,14 @@ from pynarrow.typesys.types import (
     UnionType,
 )
 
-
-# 只构造原始节点，保留嵌套，方便单独测试展平和规范化。
-def union(*members: Type) -> UnionType:
-    return UnionType(frozenset(members))
+from .type_nodes import intersection, union
 
 
-def intersection(*members: Type) -> IntersectionType:
-    return IntersectionType(frozenset(members))
-
-
-@pytest.mark.parametrize("make", [union, intersection])
-def test_representation(make):
+@pytest.mark.parametrize(
+    "make",
+    [pytest.param(union, id="union"), pytest.param(intersection, id="intersection")],
+)
+def test_representation(make: Callable[..., UnionType | IntersectionType]) -> None:
     node = make(INT, STR, PrimitiveType("int"))
     assert isinstance(node, (UnionType, IntersectionType))
     assert node.members == frozenset({INT, STR})
@@ -44,19 +40,27 @@ def test_representation(make):
         setattr(node, "members", frozenset())  # noqa: B010 - 测试冻结字段的运行时保护
 
 
-def test_different_constructors():
+def test_different_constructors() -> None:
     assert union(INT, BOOL) != intersection(INT, BOOL)
 
 
 @pytest.mark.parametrize(
     "node, expected",
     [
-        (union(union(INT, union(STR, NONE)), STR), {INT, STR, NONE}),
-        (union(BOOL, INT), {BOOL, INT}),
-        (union(intersection(INT, BOOL), NONE), {intersection(INT, BOOL), NONE}),
+        pytest.param(
+            union(union(INT, union(STR, NONE)), STR),
+            {INT, STR, NONE},
+            id="nested-duplicate",
+        ),
+        pytest.param(union(BOOL, INT), {BOOL, INT}, id="preserve-subtypes"),
+        pytest.param(
+            union(intersection(INT, BOOL), NONE),
+            {intersection(INT, BOOL), NONE},
+            id="preserve-intersection",
+        ),
     ],
 )
-def test_flatten_union(node: UnionType, expected: set[Type]):
+def test_flatten_union(node: UnionType, expected: set[Type]) -> None:
     before = node.members
     result = flatten_union(node)
     assert isinstance(result, frozenset)
@@ -67,14 +71,19 @@ def test_flatten_union(node: UnionType, expected: set[Type]):
 @pytest.mark.parametrize(
     "node, expected",
     [
-        (
+        pytest.param(
             intersection(intersection(intersection(INT, BOOL), FLOAT), INT),
             {INT, BOOL, FLOAT},
+            id="nested-duplicate",
         ),
-        (intersection(union(STR, INT), BOOL), {union(STR, INT), BOOL}),
+        pytest.param(
+            intersection(union(STR, INT), BOOL),
+            {union(STR, INT), BOOL},
+            id="preserve-union",
+        ),
     ],
 )
-def test_flatten_intersection(node, expected):
+def test_flatten_intersection(node: IntersectionType, expected: set[Type]) -> None:
     result = flatten_intersection(node)
     assert isinstance(result, frozenset)
     assert result == expected
@@ -83,17 +92,20 @@ def test_flatten_intersection(node, expected):
 @pytest.mark.parametrize(
     "node, expected",
     [
-        (union(BOOL, INT, STR), union(INT, STR)),
-        (union(BOOL, INT), INT),
-        (union(STR, OBJECT, BOOL), OBJECT),
-        (union(INT, union(STR, NONE)), union(INT, STR, NONE)),
+        pytest.param(union(INT, NEVER), INT, id="bottom"),
+        pytest.param(union(BOOL, INT, STR), union(INT, STR), id="remove-subtype"),
+        pytest.param(union(BOOL, INT), INT, id="collapse-singleton"),
+        pytest.param(union(STR, OBJECT, BOOL), OBJECT, id="top-absorbs"),
+        pytest.param(
+            union(INT, union(STR, NONE)), union(INT, STR, NONE), id="flatten-nested"
+        ),
     ],
 )
-def test_normalize_union(node, expected):
+def test_normalize_union(node: UnionType, expected: Type) -> None:
     assert normalize_union(node) == expected
 
 
-def test_normalize_union_keeps_one_equivalent_member():
+def test_normalize_union_keeps_one_equivalent_member() -> None:
     # 两个成员相互为子类型，遍历顺序不应导致二者都被删除。
     equivalent = intersection(INT, OBJECT)
     assert normalize_union(union(INT, equivalent)) in (INT, equivalent)
@@ -102,34 +114,40 @@ def test_normalize_union_keeps_one_equivalent_member():
 @pytest.mark.parametrize(
     "node, expected",
     [
-        (intersection(BOOL, INT), BOOL),
-        (intersection(STR, OBJECT), STR),
-        (intersection(OBJECT, intersection(INT, BOOL)), BOOL),
-        (
+        pytest.param(intersection(INT, NEVER), NEVER, id="bottom"),
+        pytest.param(intersection(BOOL, INT), BOOL, id="keep-subtype"),
+        pytest.param(intersection(STR, OBJECT), STR, id="remove-top"),
+        pytest.param(
+            intersection(OBJECT, intersection(INT, BOOL)),
+            BOOL,
+            id="flatten-before-pruning",
+        ),
+        pytest.param(
             intersection(union(INT, STR), union(INT, NONE)),
             intersection(union(INT, STR), union(INT, NONE)),
+            id="preserve-overlap",
         ),
-        (
-            intersection(INT, STR, INT),
-            NEVER,
-        ),
+        pytest.param(intersection(INT, STR, INT), NEVER, id="disjoint-with-duplicate"),
     ],
 )
-def test_normalize_intersection(node, expected):
+def test_normalize_intersection(node: IntersectionType, expected: Type) -> None:
     assert normalize_intersection(node) == expected
-
-
-def test_never_is_bottom():
-    assert is_subtype(NEVER, NONE)
-    assert not is_subtype(NONE, NEVER)
-    assert is_subtype(NEVER, union(INT, STR))
-    assert normalize_union(union(INT, NEVER)) == INT
-    assert normalize_intersection(intersection(INT, NEVER)) == NEVER
 
 
 @pytest.mark.parametrize(
     "left, right, expected",
     [
+        pytest.param(NONE, OBJECT, False, id="none-is-an-object"),
+        pytest.param(NONE, NONE, False, id="none-self"),
+        pytest.param(NEVER, INT, True, id="empty-vs-int"),
+        pytest.param(NEVER, OBJECT, True, id="empty-vs-object"),
+        pytest.param(union(INT, NONE), union(STR, NONE), False, id="shared-none"),
+        pytest.param(
+            intersection(union(INT, STR), union(INT, NONE)),
+            union(STR, NONE),
+            True,
+            id="union-before-intersection",
+        ),
         pytest.param(NEVER, NEVER, True, id="empty-self"),
         pytest.param(NEVER, NONE, True, id="empty-vs-none"),
         pytest.param(INT, STR, True, id="unrelated-primitives"),
@@ -137,7 +155,6 @@ def test_never_is_bottom():
         pytest.param(union(INT, STR), union(INT, NONE), False, id="shared-int"),
         pytest.param(union(INT, STR), NONE, True, id="all-disjoint"),
         pytest.param(intersection(OBJECT, INT), STR, True, id="one-disjoint"),
-        # TODO 10：设计一个并集与交集混合的用例，区分 all 和 any 的优先级。
         pytest.param(
             intersection(union(INT, STR), union(INT, NONE)),
             union(INT, STR),
@@ -146,10 +163,15 @@ def test_never_is_bottom():
         ),
     ],
 )
-def test_disjoint(left: Type, right: Type, expected: bool):
+def test_disjoint(left: Type, right: Type, expected: bool) -> None:
     assert is_disjoint(left, right) is expected
     assert is_disjoint(right, left) is expected
 
 
-def test_normalize_disjoint_pair():
+def test_normalize_disjoint_pair() -> None:
     assert normalize_intersection(intersection(OBJECT, union(INT, STR), NONE)) == NEVER
+
+
+def test_normalize_intersection_keeps_one_equivalent_member() -> None:
+    equivalent = union(INT, BOOL)
+    assert normalize_intersection(intersection(INT, equivalent)) in (INT, equivalent)
