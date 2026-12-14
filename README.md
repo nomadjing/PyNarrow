@@ -2,7 +2,7 @@
 
 面向 Python 核心子集的流敏感并集与交集类型检查器。通过控制流图和 Occurrence Typing 推导每个程序点的变量类型。
 
-[阅读问题背景与类型格示例](docs/background.md)
+[问题背景与类型格示例](docs/background.md) · [类型系统的设计与实现](docs/type-system.md)
 
 ## 本地开发
 

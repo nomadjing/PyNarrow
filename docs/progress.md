@@ -17,7 +17,7 @@
 已确定用独立的类型节点区分交集与并集，用不可变集合保存成员。节点保留嵌套结构，展平函数只展开同类节点。暂不处理子类型化简、互斥判断或分配律。
 
 - [x] 用户完成 [IntersectionType](../src/pynarrow/typesys/types.py) 和 [flatten_intersection](../src/pynarrow/typesys/normalize.py)，通过代码审查与测试。
-- [ ] 共同整理类型表示与展平规则，下一轮讨论子类型判断。
+- [ ] 共同审阅[类型系统文档初稿](type-system.md)，确认推导与实现边界。
 
 **验证记录**　运行 `PYTHONPATH=src python3 -m unittest discover -s tests -v`，8 项全部通过，包括交集不可变性、递归展平和交并混合嵌套。本轮验收时使用 unittest。
 
@@ -30,7 +30,7 @@
 - 验证命令为 `.venv/bin/python -m pytest -q`。原有 30 项与新增 10 项回归测试全部通过。已单独核对两条存在性规则的四种真假组合。
 - [x] 用户补充第 10 条用例 `union-does-not-meet-both`。在临时副本将右侧交集的 all 改为 any 后，单独运行此项得到预期的断言失败。
 
-## 第三轮计划：消除交并类型的冗余成员
+## 第三轮练习：消除交并类型的冗余成员
 
 - 已将 [类型测试](../tests/test_types.py) 改为 pytest 参数表，使用 union(...) 和 intersection(...) 构造节点。
 - 修正展平后，`.venv/bin/python -m pytest -q` 全部 51 项通过。第 10 条用例覆盖重复成员，交集的结构不同但语义等价成员已单独验证，尚未加入回归测试。
