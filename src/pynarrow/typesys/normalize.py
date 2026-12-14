@@ -42,7 +42,6 @@ def normalize_union(t: UnionType) -> Type:
 
 def normalize_intersection(t: IntersectionType) -> Type:
     members = flatten_intersection(t)
-    # TODO 2：若能证明成员中存在互斥的一对，整个交集应化简为 NEVER。
     removed_members = set()
     for member in members:
         for other_member in members:

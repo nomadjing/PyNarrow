@@ -40,10 +40,15 @@
 ## 第四轮练习：底类型与互斥判定
 
 - [x] 用 `PrimitiveType("Never")` 表示底类型，补充子类型规则。底类型没有取值，与只含空值的 None 不同。
-- [ ] TODO 1，在 [disjoint.py](../src/pynarrow/typesys/disjoint.py) 实现对称、保守的互斥判定。只处理已定义的基础类型与非空交并节点。
-- [ ] TODO 2，在 [normalize.py](../src/pynarrow/typesys/normalize.py) 让含互斥成员对的交集化简为 NEVER。暂不要求判断所有多元空交集。
-- [ ] 在 [test_types.py](../tests/test_types.py) 补第 10 条用例，解释混合交并时的规则优先级。
-- 初始验证 `.venv/bin/python -m pytest -q`，51 项通过，7 项等待互斥判定，2 项等待交集化简。含用户用例的验收目标为 61 项通过。
+- [x] 用户实现互斥判断和交集化简，补充混合交并用例。61 项测试通过。额外验证了 None 和 Never 的边界，以及优先展开并集的反例。
+
+## 第五轮练习：分支收窄与路径汇合
+
+- [x] [join 和 meet](../src/pynarrow/typesys/operations.py) 已复用规范化。差集通过基础范围验收，包括全部成员被排除的情形。
+- [x] [运算性质测试](../tests/test_operations.py) 用独立值域核对交并、差集的语义与保守近似边界。回归测试按等价类选取代表输入，覆盖原始节点、嵌套交并、部分重叠和空余集。
+- [x] 差集递归处理两侧交并节点。左侧保留原构造器，右侧按德摩根律交换交并。基础类型无法表达精确余集时保留来源，例如从 int 排除 bool 仍得到 int。
+- [x] 已修复原有 4 个差集反例。开发时的穷举检查已替换为具名的 pytest 参数化回归测试。通过 [公共构造函数](../tests/type_nodes.py) 创建原始交并节点，避免用待测运算生成预期结果。
+- 验证通过：`.venv/bin/python -m pytest -q` 共 121 项，Ruff 检查和格式检查通过。
 
 ## 阶段目标
 

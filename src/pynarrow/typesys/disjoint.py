@@ -6,7 +6,6 @@ from .types import NEVER, IntersectionType, PrimitiveType, Type, UnionType
 
 def is_disjoint(left: Type, right: Type) -> bool:
     """仅在能证明两者没有共同取值时返回 True。交换参数不应改变结果。"""
-    # TODO 1：处理底类型、基础类型和非空交并类型。
     if left == NEVER or right == NEVER:
         return True
 
