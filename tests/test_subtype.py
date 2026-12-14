@@ -79,19 +79,32 @@ OVERLAP = IntersectionType(frozenset({INT_OR_STR, UnionType(frozenset({INT, NONE
     [
         pytest.param(INT_OR_STR, INT_OR_STR, True, id="union-reflexive"),
         pytest.param(OVERLAP, OVERLAP, True, id="nested-intersection-reflexive"),
-        pytest.param(INT_AND_OBJECT, BOOL_AND_OBJECT, False, id="shared-top-insufficient"),
+        pytest.param(
+            INT_AND_OBJECT, BOOL_AND_OBJECT, False, id="shared-top-insufficient"
+        ),
         pytest.param(BOOL_AND_OBJECT, INT_AND_BOOL, True, id="one-meets-both"),
         pytest.param(UNION_AND_OBJECT, INT_OR_STR, True, id="only-left-proves"),
         pytest.param(
-            OVERLAP, UnionType(frozenset({OVERLAP, FLOAT})), True, id="only-right-proves"
+            OVERLAP,
+            UnionType(frozenset({OVERLAP, FLOAT})),
+            True,
+            id="only-right-proves",
         ),
         pytest.param(INT_AND_BOOL, INT_OR_STR, True, id="both-prove"),
-        pytest.param(INT_AND_BOOL, UnionType(frozenset({STR, NONE})), False, id="neither-proves"),
         pytest.param(
-            UnionType(frozenset({BOOL, INT})), INT_AND_OBJECT, True, id="union-meets-both"
+            INT_AND_BOOL, UnionType(frozenset({STR, NONE})), False, id="neither-proves"
         ),
         pytest.param(
-            UnionType(frozenset({INT, BOOL})), INT_AND_BOOL, False, id="union-does-not-meet-both"
+            UnionType(frozenset({BOOL, INT})),
+            INT_AND_OBJECT,
+            True,
+            id="union-meets-both",
+        ),
+        pytest.param(
+            UnionType(frozenset({INT, BOOL})),
+            INT_AND_BOOL,
+            False,
+            id="union-does-not-meet-both",
         ),
     ],
 )
