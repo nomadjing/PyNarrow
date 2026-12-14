@@ -19,7 +19,20 @@
 - [x] 用户完成 [IntersectionType](../src/pynarrow/typesys/types.py) 和 [flatten_intersection](../src/pynarrow/typesys/normalize.py)，通过代码审查与测试。
 - [ ] 共同整理类型表示与展平规则，下一轮讨论子类型判断。
 
-**验证记录**　运行 `PYTHONPATH=src python3 -m unittest discover -s tests -v`，8 项全部通过，包括交集不可变性、递归展平和交并混合嵌套。当前环境未安装 pytest。
+**验证记录**　运行 `PYTHONPATH=src python3 -m unittest discover -s tests -v`，8 项全部通过，包括交集不可变性、递归展平和交并混合嵌套。本轮验收时使用 unittest。
+
+## 第二轮练习：子类型判定（Subtyping）
+
+- [x] 用户实现 [is_subtype(left, right)](../src/pynarrow/typesys/subtype.py)，用 [子类型测试](../tests/test_subtype.py) 验收。输入限于现有基础类型和非空交并节点。
+- 本轮采用名义子类型关系。每个类型都是自身的子类型，object 为顶类型，bool 是 int 的子类型，不引入 int 到 float 的赋值兼容规则。
+- 并集作为来源时要覆盖每个成员，交集作为目标时要满足每项要求。证明某个目标并集分支成立或某个来源交集成员足够，也可得出结论。允许递归组合规则。
+- 暂不推导互斥交集为空或应用分配律。返回 False 表示本轮规则无法证明。
+- 验证命令为 `.venv/bin/python -m pytest -q`。原有 30 项与新增 10 项回归测试全部通过。已单独核对两条存在性规则的四种真假组合。
+- [x] 用户补充第 10 条用例 `union-does-not-meet-both`。在临时副本将右侧交集的 all 改为 any 后，单独运行此项得到预期的断言失败。
+
+## 第三轮计划：消除交并类型的冗余成员
+
+从 `bool | int` 和 `bool & int` 开始，用子类型关系决定保留哪个成员，再考虑单成员化简和结构不同但相互为子类型的情况。
 
 ## 阶段目标
 

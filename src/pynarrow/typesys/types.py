@@ -17,11 +17,13 @@ STR = PrimitiveType("str")
 FLOAT = PrimitiveType("float")
 BOOL = PrimitiveType("bool")
 NONE = PrimitiveType("None")
+OBJECT = PrimitiveType("object")
 
 
 @dataclass(frozen=True)
 class UnionType(Type):
     members: frozenset[Type]
+
 
 @dataclass(frozen=True)
 class IntersectionType(Type):
