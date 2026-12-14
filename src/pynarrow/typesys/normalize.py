@@ -1,5 +1,6 @@
 """展平同类构造器，暂不依据子类型关系删除成员。"""
 
+from .subtype import is_subtype
 from .types import IntersectionType, Type, UnionType
 
 
@@ -21,3 +22,33 @@ def flatten_intersection(t: IntersectionType) -> frozenset[Type]:
         else:
             members.add(member)
     return frozenset(members)
+
+
+def normalize_union(t: UnionType) -> Type:
+    members = flatten_union(t)
+    removed_members = set()
+    for member in members:
+        for other_member in members:
+            if other_member in removed_members:
+                continue
+            if member != other_member and is_subtype(member, other_member):
+                removed_members.add(member)
+    normalized_members = members - removed_members
+    if len(normalized_members) == 1:
+        return next(iter(normalized_members))
+    return UnionType(normalized_members)
+
+
+def normalize_intersection(t: IntersectionType) -> Type:
+    members = flatten_intersection(t)
+    removed_members = set()
+    for member in members:
+        for other_member in members:
+            if other_member in removed_members:
+                continue
+            if member != other_member and is_subtype(other_member, member):
+                removed_members.add(member)
+    normalized_members = members - removed_members
+    if len(normalized_members) == 1:
+        return next(iter(normalized_members))
+    return IntersectionType(normalized_members)

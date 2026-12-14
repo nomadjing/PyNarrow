@@ -1,58 +1,116 @@
-import unittest
 from dataclasses import FrozenInstanceError
 
-from pynarrow.typesys.normalize import flatten_intersection, flatten_union
+import pytest
+
+from pynarrow.typesys.normalize import (
+    flatten_intersection,
+    flatten_union,
+    normalize_intersection,
+    normalize_union,
+)
 from pynarrow.typesys.types import (
-    BOOL, FLOAT, INT, NONE, STR, IntersectionType, PrimitiveType, Type, UnionType,
+    BOOL,
+    FLOAT,
+    INT,
+    NONE,
+    OBJECT,
+    STR,
+    IntersectionType,
+    PrimitiveType,
+    Type,
+    UnionType,
 )
 
 
-class TestUnion(unittest.TestCase):
-    def test_value_equality_and_order(self):
-        self.assertEqual(
-            UnionType(frozenset([INT, STR, PrimitiveType("int")])),
-            UnionType(frozenset([STR, INT])),
-        )
-
-    def test_immutable(self):
-        node = UnionType(frozenset({INT}))
-        with self.assertRaises(FrozenInstanceError):
-            node.members = frozenset()
-
-    def test_recursive_flatten(self):
-        inner = UnionType(frozenset({STR, NONE}))
-        middle = UnionType(frozenset({INT, inner}))
-        outer = UnionType(frozenset({middle, STR}))
-        result = flatten_union(outer)
-        self.assertIsInstance(result, frozenset)
-        self.assertEqual(result, frozenset({INT, STR, NONE}))
-        self.assertIn(middle, outer.members)
-
-    def test_no_subtype_simplification_yet(self):
-        self.assertEqual(flatten_union(UnionType(frozenset({BOOL, INT}))), {BOOL, INT})
+# 只构造原始节点，保留嵌套，方便单独测试展平和规范化。
+def union(*members: Type) -> UnionType:
+    return UnionType(frozenset(members))
 
 
-class TestIntersection(unittest.TestCase):
-    def test_representation(self):
-        members = frozenset({INT, BOOL})
-        node = IntersectionType(members)
-        self.assertIsInstance(node, Type)
-        self.assertEqual(node.members, members)
-        self.assertEqual(node, IntersectionType(members))
-        self.assertNotEqual(node, UnionType(members))
-        with self.assertRaises(FrozenInstanceError):
-            node.members = frozenset()
+def intersection(*members: Type) -> IntersectionType:
+    return IntersectionType(frozenset(members))
 
-    def test_recursive_flatten(self):
-        inner = IntersectionType(frozenset({INT, BOOL}))
-        middle = IntersectionType(frozenset({inner, FLOAT}))
-        result = flatten_intersection(IntersectionType(frozenset({middle, INT})))
-        self.assertIsInstance(result, frozenset)
-        self.assertEqual(result, {INT, BOOL, FLOAT})
 
-    def test_mixed_constructors(self):
-        union = UnionType(frozenset({STR, INT}))
-        intersection = IntersectionType(frozenset({union, BOOL}))
-        self.assertEqual(flatten_intersection(intersection), {union, BOOL})
-        outer = UnionType(frozenset({intersection, NONE}))
-        self.assertEqual(flatten_union(outer), {intersection, NONE})
+@pytest.mark.parametrize("make", [union, intersection])
+def test_representation(make):
+    node = make(INT, STR, PrimitiveType("int"))
+    assert isinstance(node, (UnionType, IntersectionType))
+    assert node.members == frozenset({INT, STR})
+    assert node == make(STR, INT)
+    with pytest.raises(FrozenInstanceError):
+        setattr(node, "members", frozenset())  # noqa: B010 - 测试冻结字段的运行时保护
+
+
+def test_different_constructors():
+    assert union(INT, BOOL) != intersection(INT, BOOL)
+
+
+@pytest.mark.parametrize(
+    "node, expected",
+    [
+        (union(union(INT, union(STR, NONE)), STR), {INT, STR, NONE}),
+        (union(BOOL, INT), {BOOL, INT}),
+        (union(intersection(INT, BOOL), NONE), {intersection(INT, BOOL), NONE}),
+    ],
+)
+def test_flatten_union(node: UnionType, expected: set[Type]):
+    before = node.members
+    result = flatten_union(node)
+    assert isinstance(result, frozenset)
+    assert result == expected
+    assert node.members == before
+
+
+@pytest.mark.parametrize(
+    "node, expected",
+    [
+        (
+            intersection(intersection(intersection(INT, BOOL), FLOAT), INT),
+            {INT, BOOL, FLOAT},
+        ),
+        (intersection(union(STR, INT), BOOL), {union(STR, INT), BOOL}),
+    ],
+)
+def test_flatten_intersection(node, expected):
+    result = flatten_intersection(node)
+    assert isinstance(result, frozenset)
+    assert result == expected
+
+
+@pytest.mark.parametrize(
+    "node, expected",
+    [
+        (union(BOOL, INT, STR), union(INT, STR)),
+        (union(BOOL, INT), INT),
+        (union(STR, OBJECT, BOOL), OBJECT),
+        (union(INT, union(STR, NONE)), union(INT, STR, NONE)),
+    ],
+)
+def test_normalize_union(node, expected):
+    assert normalize_union(node) == expected
+
+
+def test_normalize_union_keeps_one_equivalent_member():
+    # 两个成员相互为子类型，遍历顺序不应导致二者都被删除。
+    equivalent = intersection(INT, OBJECT)
+    assert normalize_union(union(INT, equivalent)) in (INT, equivalent)
+
+
+@pytest.mark.parametrize(
+    "node, expected",
+    [
+        (intersection(BOOL, INT), BOOL),
+        (intersection(STR, OBJECT), STR),
+        (intersection(OBJECT, intersection(INT, BOOL)), BOOL),
+        (
+            intersection(union(INT, STR), union(INT, NONE)),
+            intersection(union(INT, STR), union(INT, NONE)),
+        ),
+        (
+            intersection(INT, STR, INT),
+            intersection(INT, STR),
+        ),
+    ],
+)
+def test_normalize_intersection(node, expected):
+    assert normalize_intersection(node) == expected
