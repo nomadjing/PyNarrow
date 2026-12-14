@@ -2,16 +2,19 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
+from pynarrow.typesys.disjoint import is_disjoint
 from pynarrow.typesys.normalize import (
     flatten_intersection,
     flatten_union,
     normalize_intersection,
     normalize_union,
 )
+from pynarrow.typesys.subtype import is_subtype
 from pynarrow.typesys.types import (
     BOOL,
     FLOAT,
     INT,
+    NEVER,
     NONE,
     OBJECT,
     STR,
@@ -108,9 +111,45 @@ def test_normalize_union_keeps_one_equivalent_member():
         ),
         (
             intersection(INT, STR, INT),
-            intersection(INT, STR),
+            NEVER,
         ),
     ],
 )
 def test_normalize_intersection(node, expected):
     assert normalize_intersection(node) == expected
+
+
+def test_never_is_bottom():
+    assert is_subtype(NEVER, NONE)
+    assert not is_subtype(NONE, NEVER)
+    assert is_subtype(NEVER, union(INT, STR))
+    assert normalize_union(union(INT, NEVER)) == INT
+    assert normalize_intersection(intersection(INT, NEVER)) == NEVER
+
+
+@pytest.mark.parametrize(
+    "left, right, expected",
+    [
+        pytest.param(NEVER, NEVER, True, id="empty-self"),
+        pytest.param(NEVER, NONE, True, id="empty-vs-none"),
+        pytest.param(INT, STR, True, id="unrelated-primitives"),
+        pytest.param(BOOL, INT, False, id="subtype-overlap"),
+        pytest.param(union(INT, STR), union(INT, NONE), False, id="shared-int"),
+        pytest.param(union(INT, STR), NONE, True, id="all-disjoint"),
+        pytest.param(intersection(OBJECT, INT), STR, True, id="one-disjoint"),
+        # TODO 10：设计一个并集与交集混合的用例，区分 all 和 any 的优先级。
+        pytest.param(
+            intersection(union(INT, STR), union(INT, NONE)),
+            union(INT, STR),
+            False,
+            id="intersection-of-unions",
+        ),
+    ],
+)
+def test_disjoint(left: Type, right: Type, expected: bool):
+    assert is_disjoint(left, right) is expected
+    assert is_disjoint(right, left) is expected
+
+
+def test_normalize_disjoint_pair():
+    assert normalize_intersection(intersection(OBJECT, union(INT, STR), NONE)) == NEVER

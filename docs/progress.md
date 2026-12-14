@@ -37,6 +37,14 @@
 
 从 `bool | int` 和 `bool & int` 开始，用子类型关系决定保留哪个成员，再考虑单成员化简和结构不同但相互为子类型的情况。
 
+## 第四轮练习：底类型与互斥判定
+
+- [x] 用 `PrimitiveType("Never")` 表示底类型，补充子类型规则。底类型没有取值，与只含空值的 None 不同。
+- [ ] TODO 1，在 [disjoint.py](../src/pynarrow/typesys/disjoint.py) 实现对称、保守的互斥判定。只处理已定义的基础类型与非空交并节点。
+- [ ] TODO 2，在 [normalize.py](../src/pynarrow/typesys/normalize.py) 让含互斥成员对的交集化简为 NEVER。暂不要求判断所有多元空交集。
+- [ ] 在 [test_types.py](../tests/test_types.py) 补第 10 条用例，解释混合交并时的规则优先级。
+- 初始验证 `.venv/bin/python -m pytest -q`，51 项通过，7 项等待互斥判定，2 项等待交集化简。含用户用例的验收目标为 61 项通过。
+
 ## 阶段目标
 
 | 阶段 | 可核对的成果 |

@@ -18,6 +18,7 @@ FLOAT = PrimitiveType("float")
 BOOL = PrimitiveType("bool")
 NONE = PrimitiveType("None")
 OBJECT = PrimitiveType("object")
+NEVER = PrimitiveType("Never")
 
 
 @dataclass(frozen=True)
